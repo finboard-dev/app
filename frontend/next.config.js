@@ -41,6 +41,15 @@ const nextConfig = {
         destination: "/conferences",
         permanent: true,
       },
+      // Short link used in outreach email signatures. It lands on the home
+      // page with a label so Analytics can count visits that came from
+      // outreach. Temporary, so the landing page can change later.
+      {
+        source: "/demo",
+        destination:
+          "/?utm_source=findonline&utm_medium=email&utm_campaign=outreach",
+        permanent: false,
+      },
     ];
   },
 };
