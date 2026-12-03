@@ -4,6 +4,17 @@ import { Analytics } from "@vercel/analytics/next";
 import "@/index.css";
 import "@/App.css";
 import Providers from "./providers";
+import WebMcpTools from "@/components/seo/WebMcpTools";
+import {
+  AGENT_INDEX_PATH,
+  CONTACT_EMAIL,
+  CONTACT_PATH,
+  DEMO_URL,
+  LINKEDIN_URL,
+  SECTIONS,
+  pricingInfo,
+} from "@/lib/agentContent.mjs";
+import { SHEETS_ADDON_URL, START_PATH } from "@/data/trial";
 
 const GA_MEASUREMENT_ID = "G-YDZCD9VQJS";
 
@@ -77,9 +88,16 @@ const SITE_JSON_LD = [
     name: "FinBoard",
     url: `${SITE_URL}/`,
     logo: { "@type": "ImageObject", url: LOGO_URL },
-    // TODO: add company social profiles once live, e.g.
-    // sameAs: ["https://www.linkedin.com/company/finboard-ai", "https://x.com/..."]
-    // to strengthen entity resolution for Google Knowledge Graph and AI engines.
+    email: CONTACT_EMAIL,
+    contactPoint: {
+      "@type": "ContactPoint",
+      contactType: "customer support",
+      email: CONTACT_EMAIL,
+      url: `${SITE_URL}${CONTACT_PATH}`,
+      availableLanguage: "English",
+    },
+    // Official profiles, so search and AI engines resolve one FinBoard entity.
+    sameAs: [LINKEDIN_URL, SHEETS_ADDON_URL],
   },
   {
     "@context": "https://schema.org",
@@ -90,6 +108,12 @@ const SITE_JSON_LD = [
     publisher: { "@id": `${SITE_URL}/#organization` },
   },
 ];
+
+// Product list handed to the in-page agent tools (components/seo/WebMcpTools).
+const AGENT_PRODUCTS = SECTIONS.find((section) => section.heading === "Products").pages.map(
+  ({ title, path, description }) => ({ name: title, url: `${SITE_URL}${path}`, description })
+);
+const AGENT_PRICING = pricingInfo();
 
 // Suppress a benign DataCloneError from PerformanceServerTiming (ported verbatim
 // from public/index.html).
@@ -133,6 +157,13 @@ gtag('config', '${GA_MEASUREMENT_ID}');`}
         <Providers>
           <div className="App">{children}</div>
         </Providers>
+        <WebMcpTools
+          pricing={AGENT_PRICING}
+          products={AGENT_PRODUCTS}
+          indexPath={AGENT_INDEX_PATH}
+          startPath={START_PATH}
+          demoUrl={DEMO_URL}
+        />
         <Analytics />
       </body>
     </html>

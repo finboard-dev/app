@@ -4,8 +4,6 @@ import React from "react";
 import Link from "next/link";
 import { PRODUCT_NAV } from "@/data/products";
 
-const CALENDLY_URL = "https://calendly.com/vaishnav-finboard/30min?month=2026-07";
-
 export default function Footer() {
   return (
     <footer className="bg-[#0A0A0A] text-[#F5F0E8]" data-testid="site-footer">
@@ -57,7 +55,7 @@ export default function Footer() {
               { l: "About", href: "/about" },
               { l: "Customers", href: "/testimonials" },
               { l: "Videos", href: "/videos" },
-              { l: "Contact", href: CALENDLY_URL },
+              { l: "Contact", href: "/contact" },
             ]} />
             <FooterCol title="Legal" links={[
               { l: "Privacy", href: "/privacy" },
