@@ -2,8 +2,13 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "ai.finboard/finboard",
   "title": "FinBoard",
-  "description": "Read QuickBooks Online reports and accounting data through FinBoard. Read-only, QuickBooks sign-in.",
-  "version": "1.0.0",
-  "websiteUrl": "https://finboard.ai",
-  "remotes": [{ "type": "streamable-http", "url": "https://mcp.finboard.ai/mcp" }]
+  "description": "Governed QuickBooks Online financials via FinBoard: P&L, balance sheet, cash flow, budgets, ledger.",
+  "version": "1.0.1",
+  "websiteUrl": "https://finboard.ai/mcp",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.finboard.ai/mcp"
+    }
+  ]
 }

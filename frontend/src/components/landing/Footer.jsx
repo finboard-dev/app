@@ -56,6 +56,8 @@ export default function Footer() {
               { l: "Customers", href: "/testimonials" },
               { l: "Videos", href: "/videos" },
               { l: "Contact", href: "/contact" },
+              { l: "Developers", href: "/developers" },
+              { l: "MCP server", href: "/mcp" },
             ]} />
             <FooterCol title="Legal" links={[
               { l: "Privacy", href: "/privacy" },
