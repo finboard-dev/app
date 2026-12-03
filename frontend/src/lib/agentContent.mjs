@@ -23,6 +23,9 @@ export const DEMO_URL = "https://calendly.com/vaishnav-finboard/30min";
 export const MCP_URL = "https://mcp.finboard.ai/mcp";
 export const MCP_DOCS_PATH = "/mcp";
 export const DEVELOPERS_PATH = "/developers";
+// The npm package with the SDK and command-line tool for the site content API. Source: packages/finboard.
+export const SDK_PACKAGE = "finboard";
+export const SDK_NPM_URL = `https://www.npmjs.com/package/${SDK_PACKAGE}`;
 export const MCP_REGISTRY_NAME = "ai.finboard/finboard";
 export const MCP_REGISTRY_URL = `https://registry.modelcontextprotocol.io/v0/servers?search=${encodeURIComponent(MCP_REGISTRY_NAME)}`;
 export const MCP_DESCRIPTION =
@@ -139,6 +142,7 @@ const agentLines = () => [
   "",
   `- MCP server: ${MCP_URL} (Streamable HTTP, OAuth 2.1 with a QuickBooks sign-in). ${MCP_DESCRIPTION} Documentation: ${url(MCP_DOCS_PATH)}.`,
   `- Site content API: ${url("/api/v1")} (REST, JSON, no key) to search this site, list products and get pricing. OpenAPI: ${url("/openapi.json")}. Documentation: ${url(DEVELOPERS_PATH)}.`,
+  `- SDK and command-line tool for that API: \`npm install ${SDK_PACKAGE}\` or \`npx ${SDK_PACKAGE} search consolidation\` (${SDK_NPM_URL}).`,
   `- Documentation MCP server: ${url("/api/mcp")} (Streamable HTTP, no key) with the same three reads. It answers from this website only.`,
   `- Read the home page as Markdown: send \`Accept: text/markdown\` to ${url("/")}.`,
   `- To start a trial for a person, send them to ${url(START_PATH)}. To book a demo, send them to ${DEMO_URL}.`,

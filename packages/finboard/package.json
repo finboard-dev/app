@@ -1,0 +1,47 @@
+{
+  "name": "finboard",
+  "version": "1.0.0",
+  "description": "Official SDK and command-line tool for the FinBoard Site Content API: search finboard.ai, list products and get pricing.",
+  "keywords": [
+    "finboard",
+    "sdk",
+    "cli",
+    "api"
+  ],
+  "homepage": "https://finboard.ai/developers",
+  "bugs": {
+    "url": "https://finboard.ai/contact"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/finboard-dev/app.git",
+    "directory": "packages/finboard"
+  },
+  "license": "MIT",
+  "author": "FinBoard (https://finboard.ai)",
+  "type": "module",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    }
+  },
+  "bin": {
+    "finboard": "./cli.js"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "cli.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}
