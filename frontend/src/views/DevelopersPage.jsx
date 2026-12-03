@@ -49,7 +49,8 @@ export default function DevelopersPage() {
       <P><Code>GET {API_PATH}/search</Code> finds pages and blog articles, best match first.</P>
       <UL items={[
         <><Code>q</Code> (required, 2 to 200 characters): words to look for.</>,
-        <><Code>limit</Code> (optional, 1 to {SEARCH_LIMIT.max}, default {SEARCH_LIMIT.default}): how many results to return.</>,
+        <><Code>limit</Code> (optional, 1 to {SEARCH_LIMIT.max}, default {SEARCH_LIMIT.default}): how many results to return in one page.</>,
+        <><Code>cursor</Code> (optional): to get the next page, pass the <Code>nextCursor</Code> value from the previous answer unchanged. It is <Code>null</Code> on the last page.</>,
         <>Example: <Code>curl -s &apos;{API.baseUrl}/search?q=consolidation&amp;limit=3&apos;</Code></>,
       ]} />
       <P><Code>GET {API_PATH}/products</Code> lists FinBoard&apos;s products with a one-line summary and page URL each.</P>

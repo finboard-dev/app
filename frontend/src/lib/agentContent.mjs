@@ -216,8 +216,8 @@ export function pageIndex() {
 
 const words = (text) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 1);
 
-/** Entries ranked by how many query words they contain; the title counts more than the description. */
-export function searchIndex(index, query, limit) {
+/** Every matching entry, ranked by how many query words it contains; the title counts more than the description. */
+function rankedMatches(index, query) {
   const terms = [...new Set(words(String(query || "")))];
   if (!terms.length) return [];
   return index
@@ -228,8 +228,26 @@ export function searchIndex(index, query, limit) {
     })
     .filter(({ score }) => score > 0)
     .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
     .map(({ entry }) => entry);
+}
+
+/** The best matches for a query, best first. */
+export const searchIndex = (index, query, limit) => rankedMatches(index, query).slice(0, limit);
+
+/** A cursor is the position of the next result, encoded so callers treat it as opaque. */
+const encodeCursor = (offset) => `o${offset.toString(36)}`;
+/** The position a cursor points at, or undefined when it is not one this site issued. */
+export function decodeCursor(cursor) {
+  if (typeof cursor !== "string" || !/^o[0-9a-z]{1,6}$/.test(cursor)) return undefined;
+  const offset = Number.parseInt(cursor.slice(1), 36);
+  return Number.isSafeInteger(offset) && offset > 0 ? offset : undefined;
+}
+
+/** One page of matches. `nextCursor` is null on the last page; pass it back as `cursor` to get the next one. */
+export function searchPage(index, query, limit, offset = 0) {
+  const matches = rankedMatches(index, query);
+  const end = offset + limit;
+  return { results: matches.slice(offset, end), nextCursor: end < matches.length ? encodeCursor(end) : null };
 }
 
 /** Agentic Resource Discovery catalog (agenticresourcediscovery.org), served at /.well-known/ard.json. */
