@@ -12,6 +12,7 @@ import { SITE_URL } from "./seo.js";
 export const CONTACT_PATH = "/contact";
 export const CONTACT_EMAIL = "support@finboard.ai";
 export const LINKEDIN_URL = "https://www.linkedin.com/company/finboard-ai-native-finance";
+export const GITHUB_URL = "https://github.com/finboard-dev";
 export const DEMO_URL = "https://calendly.com/vaishnav-finboard/30min";
 
 /**
@@ -137,6 +138,8 @@ const agentLines = () => [
   "## How an agent can use FinBoard",
   "",
   `- MCP server: ${MCP_URL} (Streamable HTTP, OAuth 2.1 with a QuickBooks sign-in). ${MCP_DESCRIPTION} Documentation: ${url(MCP_DOCS_PATH)}.`,
+  `- Site content API: ${url("/api/v1")} (REST, JSON, no key) to search this site, list products and get pricing. OpenAPI: ${url("/openapi.json")}. Documentation: ${url(DEVELOPERS_PATH)}.`,
+  `- Documentation MCP server: ${url("/api/mcp")} (Streamable HTTP, no key) with the same three reads. It answers from this website only.`,
   `- Read the home page as Markdown: send \`Accept: text/markdown\` to ${url("/")}.`,
   `- To start a trial for a person, send them to ${url(START_PATH)}. To book a demo, send them to ${DEMO_URL}.`,
   `- Questions: ${CONTACT_EMAIL} or ${url(CONTACT_PATH)}.`,
@@ -237,6 +240,15 @@ export function ardCatalog() {
       identifier: "urn:air:finboard.ai:mcp:finboard", displayName: "FinBoard MCP server", type: "application/mcp-server+json",
       url: MCP_URL, description: MCP_DESCRIPTION, tags: ["mcp", "quickbooks", "accounting", "reports"],
       representativeQueries: ["run a profit and loss report for my company", "list my QuickBooks companies", "show general ledger transactions for an account"],
+    },
+    {
+      identifier: "urn:air:finboard.ai:mcp:site", displayName: "FinBoard website MCP server", type: "application/mcp-server+json",
+      url: url("/api/mcp"), description: "Read-only documentation server: search finboard.ai, list products and get pricing. No key. It does not reach financial data.",
+      tags: ["mcp", "documentation", "pricing"],
+    },
+    {
+      identifier: "urn:air:finboard.ai:api:site-content", displayName: "FinBoard Site Content API", type: "application/vnd.oai.openapi+json",
+      url: url("/openapi.json"), description: "Read-only REST API to search finboard.ai, list products and get pricing. No key.", tags: ["api", "openapi", "documentation"],
     },
     {
       identifier: "urn:air:finboard.ai:llms:txt", displayName: "FinBoard llms.txt", type: "text/plain",

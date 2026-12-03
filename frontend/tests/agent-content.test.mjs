@@ -73,3 +73,62 @@ test("the discovery catalog points at this site and the MCP server", () => {
     assert.equal(entry.trustManifest.identity, "https://finboard.ai");
   }
 });
+
+// ---- Site content API, documentation MCP server and in-page tools ----------
+
+const {
+  API, PROBLEM_TYPE, apiProblem, docsMcpToolList, handleMcpMessage, openApiSpec, productList, searchInput, webMcpScript,
+} = await import("../src/lib/agentApi.mjs");
+
+test("search input is checked and says which parameter is wrong", () => {
+  assert.deepEqual(searchInput(" close ", null), { query: "close", limit: 5 });
+  assert.equal(searchInput("", null).parameter, "q");
+  assert.equal(searchInput("close", "99").parameter, "limit");
+  assert.equal(searchInput("close", "2.5").parameter, "limit");
+});
+
+test("an API error is a problem document with a stable code", async () => {
+  const response = apiProblem(503, "content_unavailable", "Try again shortly.");
+  assert.equal(response.headers.get("content-type"), PROBLEM_TYPE);
+  assert.equal(response.headers.get("retry-after"), "30");
+  assert.equal((await response.json()).code, "content_unavailable");
+});
+
+test("the OpenAPI document describes every operation and error", () => {
+  const spec = openApiSpec();
+  const operations = Object.values(spec.paths).map((item) => item.get);
+  assert.equal(new Set(operations.map((operation) => operation.operationId)).size, 3);
+  for (const operation of operations) {
+    assert.ok(operation.description.length > 20);
+    for (const [status, response] of Object.entries(operation.responses)) {
+      assert.deepEqual(Object.keys(response.content), [status === "200" ? "application/json" : PROBLEM_TYPE]);
+    }
+  }
+  assert.equal(spec.servers[0].url, API.baseUrl);
+});
+
+test("the documentation MCP server lists its tools, answers calls and explains mistakes", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => Response.json(pageIndex()));
+  const origin = "https://docs-mcp.test";
+  const call = (name, args) => handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }, origin);
+  assert.equal(docsMcpToolList().length, 3);
+  assert.equal((await handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }, origin)).result.serverInfo.name, "finboard-site");
+  const found = await call("search_finboard_site", { query: "consolidation", limit: 1 });
+  assert.equal(found.result.structuredContent.results[0].url, "https://finboard.ai/products/consolidation");
+  assert.equal((await call("get_finboard_pricing")).result.structuredContent.plans[0].price, PRICE_PER_ENTITY);
+  assert.equal((await call("list_finboard_products")).result.structuredContent.products.length, productList().length);
+  assert.equal((await call("search_finboard_site", {})).result.isError, true);
+  assert.equal((await call("nope")).error.code, -32602);
+  assert.equal(await handleMcpMessage({ jsonrpc: "2.0", method: "notifications/initialized" }, origin), null);
+});
+
+test("the in-page tools script is valid JavaScript that registers five tools on document.modelContext", () => {
+  const script = webMcpScript();
+  assert.doesNotThrow(() => new Function(script));
+  assert.match(script, /document\.modelContext\.registerTool\(tool\)/);
+  const registered = [];
+  const document = { modelContext: { registerTool: (tool) => registered.push(tool) } };
+  new Function("document", "navigator", "window", script)(document, {}, {});
+  assert.deepEqual(registered.map((tool) => tool.name), ["search_site", "get_pricing", "list_products", "start_free_trial", "book_demo"]);
+  assert.equal(JSON.parse(registered[1].execute().content[0].text).plans[0].price, PRICE_PER_ENTITY);
+});
