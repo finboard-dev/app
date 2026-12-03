@@ -1,8 +1,9 @@
 import { UNAVAILABLE, apiJson, apiOptions, apiProblem, readSiteIndex, searchInput } from "@/lib/agentApi.mjs";
 import { searchIndex } from "@/lib/agentContent.mjs";
+import { rateLimited } from "@/lib/rateLimit.mjs";
 
 /** Search the site. Documented at /developers and in /openapi.json. */
-export async function GET(request) {
+async function answer(request) {
   const url = new URL(request.url);
   const input = searchInput(url.searchParams.get("q"), url.searchParams.get("limit"));
   if (input.error) return apiProblem(400, "invalid_parameter", input.error, input.parameter);
@@ -13,4 +14,5 @@ export async function GET(request) {
   }
 }
 
+export const GET = rateLimited(answer);
 export const OPTIONS = apiOptions;

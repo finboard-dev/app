@@ -132,3 +132,31 @@ test("the in-page tools script is valid JavaScript that registers five tools on 
   assert.deepEqual(registered.map((tool) => tool.name), ["search_site", "get_pricing", "list_products", "start_free_trial", "book_demo"]);
   assert.equal(JSON.parse(registered[1].execute().content[0].text).plans[0].price, PRICE_PER_ENTITY);
 });
+
+// ---- Rate limit --------------------------------------------------------------
+
+const { RATE_LIMIT, rateLimited, takeRequest } = await import("../src/lib/rateLimit.mjs");
+
+test("the rate limit counts down, refuses past the limit and starts again after the window", () => {
+  const start = 1_000_000;
+  assert.deepEqual(takeRequest("client-a", start), { allowed: true, remaining: RATE_LIMIT.requests - 1, reset: RATE_LIMIT.windowSeconds });
+  for (let made = 1; made < RATE_LIMIT.requests; made += 1) takeRequest("client-a", start + made);
+  assert.deepEqual(takeRequest("client-a", start + 30_000), { allowed: false, remaining: 0, reset: 30 });
+  assert.equal(takeRequest("client-b", start + 30_000).allowed, true);
+  assert.equal(takeRequest("client-a", start + RATE_LIMIT.windowSeconds * 1000).allowed, true);
+});
+
+test("API answers carry RateLimit headers, and a client over the limit gets 429 with Retry-After", async () => {
+  const handler = rateLimited(() => Response.json({ ok: true }));
+  const request = () => handler(new Request("https://finboard.ai/api/v1/pricing", { headers: { "x-forwarded-for": "203.0.113.9, 10.0.0.1" } }));
+  const first = await request();
+  assert.equal(first.status, 200);
+  assert.equal(first.headers.get("ratelimit-remaining"), String(RATE_LIMIT.requests - 1));
+  assert.equal(first.headers.get("cache-control"), "no-store");
+  let last = first;
+  for (let made = 1; made <= RATE_LIMIT.requests; made += 1) last = await request();
+  assert.equal(last.status, 429);
+  assert.equal(last.headers.get("content-type"), PROBLEM_TYPE);
+  assert.ok(Number(last.headers.get("retry-after")) > 0);
+  assert.equal((await last.json()).code, "rate_limited");
+});

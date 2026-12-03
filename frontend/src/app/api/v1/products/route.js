@@ -1,8 +1,7 @@
 import { apiJson, apiOptions, productList } from "@/lib/agentApi.mjs";
+import { rateLimited } from "@/lib/rateLimit.mjs";
 
 /** FinBoard's products. Documented at /developers and in /openapi.json. */
-export function GET() {
-  return apiJson({ products: productList() });
-}
+export const GET = rateLimited(() => apiJson({ products: productList() }));
 
 export const OPTIONS = apiOptions;
