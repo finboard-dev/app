@@ -14,7 +14,7 @@
 import { START_PATH } from "../data/trial.js";
 import { MCP_APP_MIME, PRICING_VIEW, pricingViewHtml } from "./agentApp.mjs";
 import {
-  AGENT_INDEX_PATH, CONTACT_PATH, DEMO_URL, DEVELOPERS_PATH, MCP_DOCS_PATH, MCP_URL, SECTIONS, decodeCursor, pricingInfo, searchPage,
+  AGENT_INDEX_PATH, CONTACT_PATH, DEMO_URL, DEVELOPERS_PATH, MCP_DOCS_PATH, MCP_URL, SDK_NPM_URL, SDK_PACKAGE, SECTIONS, decodeCursor, pricingInfo, searchPage,
 } from "./agentContent.mjs";
 import { SITE_URL } from "./seo.js";
 
@@ -102,6 +102,8 @@ const ref = (name) => ({ $ref: `#/components/schemas/${name}` });
 const header = (description) => ({ description, schema: { type: "integer" } });
 const dateHeader = (description) => ({ description, required: false, schema: { type: "string" } });
 /** Shown in the OpenAPI description and on the documentation page. Keep in step with RATE_LIMIT in rateLimit.mjs. */
+// The official SDK and command-line tool, one npm package.
+export const SDK = Object.freeze({ name: SDK_PACKAGE, npmUrl: SDK_NPM_URL });
 export const RATE_LIMIT_TEXT = "60 requests per minute for each client address. Every response carries RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset (seconds until the count starts again). Over the limit, the answer is HTTP 429 with a Retry-After header.";
 export const DEPRECATION_TEXT = `Deprecation policy: when a version is to be retired, every response from it carries a Deprecation header (the date it was deprecated) and a Sunset header (the date it stops answering), at least ${API.sunsetNoticeDays} days apart. A version that is not being retired sends neither header.`;
 const RESPONSE_HEADERS = {

@@ -4,7 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { Code, DocsPage, H2, LINK, P, UL } from "@/views/AgentDocsParts";
 import { BLOG_LLMS_PATH, CONTACT_EMAIL, MCP_DOCS_PATH, MCP_URL } from "@/lib/agentContent.mjs";
-import { API, API_PATH, DEPRECATION_TEXT, DOCS_MCP, ERROR_CODE, OPENAPI_PATH, RATE_LIMIT_TEXT, SEARCH_LIMIT } from "@/lib/agentApi.mjs";
+import { API, API_PATH, DEPRECATION_TEXT, DOCS_MCP, ERROR_CODE, OPENAPI_PATH, RATE_LIMIT_TEXT, SDK, SEARCH_LIMIT } from "@/lib/agentApi.mjs";
 import { SHEETS_ADDON_URL, START_PATH } from "@/data/trial";
 
 export default function DevelopersPage() {
@@ -74,6 +74,20 @@ export default function DevelopersPage() {
         do not know. A change that would break existing callers gets a new path version.
       </P>
       <P id="deprecation-policy">{DEPRECATION_TEXT}</P>
+
+      <H2 id="sdk">SDK and command-line tool</H2>
+      <P>
+        The <a className={LINK} href={SDK.npmUrl} target="_blank" rel="noopener noreferrer"><Code>{SDK.name}</Code> package on npm</a>{" "}
+        is the official JavaScript and TypeScript SDK for the site content API, and it also installs a{" "}
+        <Code>{SDK.name}</Code> command. It has no dependencies and needs Node 18 or newer. Like the API, it reads this
+        website only and cannot see any financial data.
+      </P>
+      <UL items={[
+        <>Command line: <Code>npx {SDK.name} search consolidation</Code>, <Code>npx {SDK.name} products</Code>, <Code>npx {SDK.name} pricing --json</Code></>,
+        <>Install: <Code>npm install {SDK.name}</Code></>,
+        <>In code: <Code>{`import { createClient } from "${SDK.name}"; const client = createClient(); const { results } = await client.search("consolidation");`}</Code></>,
+        <>Other calls: <Code>client.listProducts()</Code> and <Code>client.getPricing()</Code>. Errors are thrown as <Code>FinBoardApiError</Code> with the same <Code>code</Code>, the HTTP status and <Code>retryAfter</Code> in seconds when the API asks you to wait.</>,
+      ]} />
 
       <H2>Documentation MCP server</H2>
       <P>
