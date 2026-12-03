@@ -12,8 +12,9 @@
  * Plain ES module with relative imports, so node tests can import it.
  */
 import { START_PATH } from "../data/trial.js";
+import { MCP_APP_MIME, PRICING_VIEW, pricingViewHtml } from "./agentApp.mjs";
 import {
-  AGENT_INDEX_PATH, CONTACT_PATH, DEMO_URL, DEVELOPERS_PATH, MCP_DOCS_PATH, MCP_URL, SECTIONS, pricingInfo, searchIndex,
+  AGENT_INDEX_PATH, CONTACT_PATH, DEMO_URL, DEVELOPERS_PATH, MCP_DOCS_PATH, MCP_URL, SECTIONS, decodeCursor, pricingInfo, searchPage,
 } from "./agentContent.mjs";
 import { SITE_URL } from "./seo.js";
 
@@ -60,15 +61,19 @@ export function readSiteIndex(origin) {
   return index;
 }
 
-/** Checks search input. Returns `{ query, limit }`, or `{ error, parameter }` saying what to fix. */
-export function searchInput(rawQuery, rawLimit) {
+/** Checks search input. Returns `{ query, limit, offset }`, or `{ error, parameter }` saying what to fix. */
+export function searchInput(rawQuery, rawLimit, rawCursor) {
   const query = typeof rawQuery === "string" ? rawQuery.trim() : "";
   if (query.length < 2 || query.length > 200) return { error: "q is required: pass 2 to 200 characters of text to search for.", parameter: "q" };
   const limit = rawLimit === undefined || rawLimit === null ? SEARCH_LIMIT.default : Number(rawLimit);
   if (!Number.isInteger(limit) || limit < 1 || limit > SEARCH_LIMIT.max) {
     return { error: `limit must be a whole number from 1 to ${SEARCH_LIMIT.max}.`, parameter: "limit" };
   }
-  return { query, limit };
+  const offset = rawCursor === undefined || rawCursor === null ? 0 : decodeCursor(rawCursor);
+  if (offset === undefined) {
+    return { error: "cursor is not valid: pass the nextCursor value from the previous answer unchanged, or leave it out to start from the first result.", parameter: "cursor" };
+  }
+  return { query, limit, offset };
 }
 
 // ---- REST answers ----------------------------------------------------------
@@ -140,14 +145,15 @@ export function openApiSpec() {
       "/search": {
         get: {
           operationId: "searchSite", tags: ["Site content"], summary: "Search the FinBoard website",
-          description: "Find pages and blog articles on finboard.ai that match a topic. Returns titles, URLs and short descriptions, best match first. An empty list means nothing matched.",
+          description: "Find pages and blog articles on finboard.ai that match a topic. Returns titles, URLs and short descriptions, best match first. An empty list means nothing matched. Results are paged with a cursor: when `nextCursor` is not null, send it back as `cursor` with the same `q` to get the next page.",
           parameters: [
             { name: "q", in: "query", required: true, description: "Words to look for, for example `consolidation` or `month-end close checklist`.", schema: { type: "string", minLength: 2, maxLength: 200 }, example: "consolidation" },
-            { name: "limit", in: "query", required: false, description: "How many results to return.", schema: { type: "integer", minimum: 1, maximum: SEARCH_LIMIT.max, default: SEARCH_LIMIT.default } },
+            { name: "limit", in: "query", required: false, description: "How many results to return in one page.", schema: { type: "integer", minimum: 1, maximum: SEARCH_LIMIT.max, default: SEARCH_LIMIT.default } },
+            { name: "cursor", in: "query", required: false, description: "Where to continue from: the `nextCursor` value of the previous answer, unchanged. Leave it out for the first page.", schema: { type: "string", maxLength: 16 } },
           ],
           responses: {
             "200": jsonBody("SearchResults", "Matching pages, best match first."),
-            "400": problem("`q` or `limit` is missing or out of range."),
+            "400": problem("`q`, `limit` or `cursor` is missing, out of range or not valid."),
             "429": TOO_MANY,
             "503": problem("The site content could not be read right now. Retry after the number of seconds in the Retry-After header."),
           },
@@ -179,7 +185,13 @@ export function openApiSpec() {
             kind: { type: "string", enum: ["page", "article"], description: "`article` for a blog article, `page` for everything else." },
           },
         },
-        SearchResults: { type: "object", required: ["results"], properties: { results: { type: "array", items: ref("SearchHit") } } },
+        SearchResults: {
+          type: "object", required: ["results", "nextCursor"],
+          properties: {
+            results: { type: "array", items: ref("SearchHit") },
+            nextCursor: { type: ["string", "null"], description: "Pass as `cursor` to get the next page. Null when there are no more results." },
+          },
+        },
         Product: {
           type: "object", required: ["name", "url", "description"],
           properties: { name: { type: "string" }, url: { type: "string", format: "uri" }, description: { type: "string" } },
@@ -247,40 +259,45 @@ const TOOLS = [
   {
     name: "search_finboard_site",
     title: "Search the FinBoard website",
-    description: "Find pages and blog articles on finboard.ai that match a topic. Returns titles, URLs and short descriptions, best match first.",
+    description: "Find pages and blog articles on finboard.ai that match a topic, such as a product, an industry or an accounting question. Returns titles, URLs and short descriptions, best match first, with a cursor for more. Use it when you need the right FinBoard page to cite or read; it searches the public website, not a company's financial data.",
     inputSchema: {
       type: "object", additionalProperties: false, required: ["query"],
       properties: {
         query: { type: "string", minLength: 2, maxLength: 200, description: "Words to look for, for example \"consolidation\" or \"month-end close checklist\"." },
         limit: { type: "integer", minimum: 1, maximum: SEARCH_LIMIT.max, description: `How many results to return. Defaults to ${SEARCH_LIMIT.default}.` },
+        cursor: { type: "string", maxLength: 16, description: "To get more results, pass the nextCursor value from the previous call unchanged. Leave it out for the first page." },
       },
     },
     annotations: { title: "Search the FinBoard website", ...READ_ONLY },
     run: async (args, origin) => {
-      const input = searchInput(args.query, args.limit);
+      const input = searchInput(args.query, args.limit, args.cursor);
       if (input.error) return toolError(input.error.replace(/^q is/, "query is"));
-      return ok({ results: searchIndex(await readSiteIndex(origin), input.query, input.limit) });
+      return ok(searchPage(await readSiteIndex(origin), input.query, input.limit, input.offset));
     },
   },
   {
     name: "get_finboard_pricing",
     title: "Get FinBoard pricing",
-    description: "Get FinBoard's current plans, prices in US dollars and free trial terms, with links to start a trial or book a demo. Takes no input.",
+    description: "Get FinBoard's current plans, prices in US dollars and free trial terms, with links to start a trial or book a demo. Use it for any question about what FinBoard costs instead of searching. Takes no input. Apps that support MCP Apps show the result as a pricing table.",
     inputSchema: NO_INPUT,
     annotations: { title: "Get FinBoard pricing", ...READ_ONLY },
+    // MCP Apps: a host that supports it shows the result in this view.
+    _meta: { ui: { resourceUri: PRICING_VIEW.uri } },
     run: () => ok(pricingInfo()),
   },
   {
     name: "list_finboard_products",
     title: "List FinBoard products",
-    description: "List FinBoard's products with a one-line summary and page URL each. Takes no input.",
+    description: "List FinBoard's products (month-end close, consolidation, analytics, FP&A, procure-to-pay, order-to-cash) with a one-line summary and page URL each. Use it to answer what FinBoard does or to pick the product page for a need. Takes no input.",
     inputSchema: NO_INPUT,
     annotations: { title: "List FinBoard products", ...READ_ONLY },
     run: () => ok({ products: productList() }),
   },
 ];
 
-export const docsMcpToolList = () => TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations }));
+export const docsMcpToolList = () => TOOLS.map(({ name, title, description, inputSchema, annotations, _meta }) => ({
+  name, title, description, inputSchema, annotations, ...(_meta ? { _meta } : {}),
+}));
 
 /** Machine-readable description of the documentation server, served at /.well-known/mcp.json. */
 export function docsMcpManifest() {
@@ -303,7 +320,7 @@ export function docsMcpServerCard() {
   };
 }
 
-const RPC_ERROR = { parse: -32700, invalidRequest: -32600, methodNotFound: -32601, invalidParams: -32602 };
+const RPC_ERROR = { parse: -32700, invalidRequest: -32600, methodNotFound: -32601, invalidParams: -32602, resourceNotFound: -32002 };
 const reply = (id, result) => ({ jsonrpc: "2.0", id, result });
 const fail = (id, code, message) => ({ jsonrpc: "2.0", id, error: { code, message } });
 export const mcpParseError = () => fail(null, RPC_ERROR.parse, "Parse error: the request body is not valid JSON.");
@@ -321,7 +338,7 @@ export async function handleMcpMessage(message, origin) {
     case "initialize":
       return reply(id, {
         protocolVersion: MCP_PROTOCOL_VERSIONS.find((version) => version === params.protocolVersion) ?? MCP_PROTOCOL_VERSIONS[0],
-        capabilities: { tools: { listChanged: false } },
+        capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
         serverInfo: { name: DOCS_MCP.name, title: DOCS_MCP.title, version: DOCS_MCP.version, websiteUrl: `${SITE_URL}${DEVELOPERS_PATH}` },
         instructions: INSTRUCTIONS,
       });
@@ -329,6 +346,13 @@ export async function handleMcpMessage(message, origin) {
       return reply(id, {});
     case "tools/list":
       return reply(id, { tools: docsMcpToolList() });
+    case "resources/list":
+      return reply(id, { resources: [{ ...PRICING_VIEW, mimeType: MCP_APP_MIME }] });
+    case "resources/templates/list":
+      return reply(id, { resourceTemplates: [] });
+    case "resources/read":
+      if (params.uri !== PRICING_VIEW.uri) return fail(id, RPC_ERROR.resourceNotFound, `Resource not found: ${String(params.uri).slice(0, 200)}. Call resources/list for the resources this server has.`);
+      return reply(id, { contents: [{ uri: PRICING_VIEW.uri, mimeType: MCP_APP_MIME, text: pricingViewHtml(), _meta: { ui: { prefersBorder: true } } }] });
     case "tools/call": {
       const tool = TOOLS.find((candidate) => candidate.name === params.name);
       if (!tool) return fail(id, RPC_ERROR.invalidParams, `Unknown tool: ${String(params.name).slice(0, 100)}. Call tools/list for the tools this server has.`);

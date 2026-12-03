@@ -81,7 +81,9 @@ const {
 } = await import("../src/lib/agentApi.mjs");
 
 test("search input is checked and says which parameter is wrong", () => {
-  assert.deepEqual(searchInput(" close ", null), { query: "close", limit: 5 });
+  assert.deepEqual(searchInput(" close ", null), { query: "close", limit: 5, offset: 0 });
+  assert.equal(searchInput("close", null, "nope").parameter, "cursor");
+  assert.equal(searchInput("close", "2", "o2").offset, 2);
   assert.equal(searchInput("", null).parameter, "q");
   assert.equal(searchInput("close", "99").parameter, "limit");
   assert.equal(searchInput("close", "2.5").parameter, "limit");
@@ -159,4 +161,40 @@ test("API answers carry RateLimit headers, and a client over the limit gets 429 
   assert.equal(last.headers.get("content-type"), PROBLEM_TYPE);
   assert.ok(Number(last.headers.get("retry-after")) > 0);
   assert.equal((await last.json()).code, "rate_limited");
+});
+
+// ---- Search paging and the MCP Apps pricing view ----------------------------
+
+const { decodeCursor, searchPage } = await import("../src/lib/agentContent.mjs");
+
+test("search paging walks every match once and ends with a null cursor", () => {
+  const index = pageIndex();
+  const all = searchIndex(index, "reporting", 1000);
+  assert.ok(all.length > 3);
+  const seen = [];
+  let offset = 0;
+  for (let page = 0; page < 1000; page += 1) {
+    const { results, nextCursor } = searchPage(index, "reporting", 2, offset);
+    seen.push(...results.map((hit) => hit.url));
+    if (nextCursor === null) break;
+    offset = decodeCursor(nextCursor);
+  }
+  assert.deepEqual(seen, all.map((hit) => hit.url));
+  assert.equal(decodeCursor("12"), undefined);
+});
+
+test("the pricing tool is linked to a view the documentation MCP server can list and read", async () => {
+  const origin = "https://docs-mcp-app.test";
+  const send = (method, params) => handleMcpMessage({ jsonrpc: "2.0", id: 1, method, params }, origin);
+  const uri = docsMcpToolList().find((tool) => tool.name === "get_finboard_pricing")._meta.ui.resourceUri;
+  assert.match(uri, /^ui:\/\//);
+  const listed = (await send("resources/list")).result.resources;
+  assert.equal(listed[0].uri, uri);
+  assert.equal(listed[0].mimeType, "text/html;profile=mcp-app");
+  const view = (await send("resources/read", { uri })).result.contents[0];
+  assert.equal(view.mimeType, "text/html;profile=mcp-app");
+  assert.ok(view.text.startsWith("<!DOCTYPE html>"));
+  assert.ok(view.text.includes(PRICE_PER_ENTITY));
+  assert.doesNotMatch(view.text, /src=|href="http/);
+  assert.equal((await send("resources/read", { uri: "ui://nope" })).error.code, -32002);
 });
