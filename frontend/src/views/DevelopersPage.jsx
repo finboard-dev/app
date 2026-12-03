@@ -4,7 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { Code, DocsPage, H2, LINK, P, UL } from "@/views/AgentDocsParts";
 import { BLOG_LLMS_PATH, CONTACT_EMAIL, MCP_DOCS_PATH, MCP_URL } from "@/lib/agentContent.mjs";
-import { API, API_PATH, DOCS_MCP, ERROR_CODE, OPENAPI_PATH, SEARCH_LIMIT } from "@/lib/agentApi.mjs";
+import { API, API_PATH, DEPRECATION_TEXT, DOCS_MCP, ERROR_CODE, OPENAPI_PATH, RATE_LIMIT_TEXT, SEARCH_LIMIT } from "@/lib/agentApi.mjs";
 import { SHEETS_ADDON_URL, START_PATH } from "@/data/trial";
 
 export default function DevelopersPage() {
@@ -62,14 +62,17 @@ export default function DevelopersPage() {
         {ERROR_CODE.map((code, i) => (
           <React.Fragment key={code}>{i ? " and " : ""}<Code>{code}</Code></React.Fragment>
         ))}
-        . On <Code>content_unavailable</Code> (HTTP 503), wait for the seconds in the <Code>Retry-After</Code> header and retry.
+        . On <Code>rate_limited</Code> (HTTP 429) or <Code>content_unavailable</Code> (HTTP 503), wait for the seconds
+        in the <Code>Retry-After</Code> header and retry.
+      </P>
+      <P>
+        Rate limit: {RATE_LIMIT_TEXT} The count is kept per server, so treat the numbers as close rather than exact.
       </P>
       <P>
         Versioning: the version is in the path. Inside a version we only add fields or endpoints, so ignore fields you
-        do not know. A change that would break existing callers gets a new path version; the old one keeps answering
-        for at least {API.sunsetNoticeDays} days, and every response from it carries a <Code>Deprecation</Code> header
-        and a <Code>Sunset</Code> header with the date it stops.
+        do not know. A change that would break existing callers gets a new path version.
       </P>
+      <P id="deprecation-policy">{DEPRECATION_TEXT}</P>
 
       <H2>Documentation MCP server</H2>
       <P>

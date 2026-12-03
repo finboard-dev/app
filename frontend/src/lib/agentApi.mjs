@@ -74,15 +74,12 @@ export function searchInput(rawQuery, rawLimit) {
 // ---- REST answers ----------------------------------------------------------
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "Accept" };
-/** The CDN may keep an answer for a few minutes; the content only changes when the site is rebuilt. */
-const CACHE = "public, max-age=0, s-maxage=300";
-
-export const apiJson = (body) => Response.json(body, { headers: { ...CORS, "Cache-Control": CACHE } });
+export const apiJson = (body) => Response.json(body, { headers: { ...CORS, "Cache-Control": "no-store" } });
 export const apiOptions = () => new Response(null, { status: 204, headers: { ...CORS, "Access-Control-Max-Age": "86400" } });
 
 /** Machine-readable error codes. Each is also listed in the OpenAPI description. */
-export const ERROR_CODE = ["invalid_parameter", "content_unavailable"];
-const ERROR_TITLE = { invalid_parameter: "Invalid parameter", content_unavailable: "Content unavailable" };
+export const ERROR_CODE = ["invalid_parameter", "rate_limited", "content_unavailable"];
+const ERROR_TITLE = { invalid_parameter: "Invalid parameter", rate_limited: "Too many requests", content_unavailable: "Content unavailable" };
 
 /** An error in RFC 9457 problem details form, with a stable `code` for programs and a `detail` that says what to fix. */
 export function apiProblem(status, code, detail, parameter) {
@@ -97,8 +94,24 @@ export const UNAVAILABLE = "The site content could not be read right now. Try ag
 // ---- OpenAPI ---------------------------------------------------------------
 
 const ref = (name) => ({ $ref: `#/components/schemas/${name}` });
-const jsonBody = (schema, description) => ({ description, content: { "application/json": { schema: ref(schema) } } });
+const header = (description) => ({ description, schema: { type: "integer" } });
+const dateHeader = (description) => ({ description, required: false, schema: { type: "string" } });
+/** Shown in the OpenAPI description and on the documentation page. Keep in step with RATE_LIMIT in rateLimit.mjs. */
+export const RATE_LIMIT_TEXT = "60 requests per minute for each client address. Every response carries RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset (seconds until the count starts again). Over the limit, the answer is HTTP 429 with a Retry-After header.";
+export const DEPRECATION_TEXT = `Deprecation policy: when a version is to be retired, every response from it carries a Deprecation header (the date it was deprecated) and a Sunset header (the date it stops answering), at least ${API.sunsetNoticeDays} days apart. A version that is not being retired sends neither header.`;
+const RESPONSE_HEADERS = {
+  "RateLimit-Limit": header("Requests allowed per minute."),
+  "RateLimit-Remaining": header("Requests left in the current minute."),
+  "RateLimit-Reset": header("Seconds until the count starts again."),
+  Deprecation: dateHeader("Sent only by a version that is being retired: the date it was deprecated (RFC 9745)."),
+  Sunset: dateHeader("Sent only by a version that is being retired: the date it stops answering (RFC 8594)."),
+};
+const jsonBody = (schema, description) => ({ description, headers: RESPONSE_HEADERS, content: { "application/json": { schema: ref(schema) } } });
 const problem = (description) => ({ description, content: { [PROBLEM_TYPE]: { schema: ref("Problem") } } });
+const TOO_MANY = {
+  ...problem("Too many requests. Retry after the number of seconds in the Retry-After header."),
+  headers: { ...RESPONSE_HEADERS, "Retry-After": header("Seconds to wait before retrying.") },
+};
 
 /** OpenAPI 3.1 description of the site content API, served at /openapi.json. */
 export function openApiSpec() {
@@ -112,7 +125,9 @@ export function openApiSpec() {
         "Search finboard.ai, list FinBoard's products and get current pricing. Every operation is a read-only GET that returns JSON and needs no key.",
         `This API does not reach a company's financial data. For that, connect the FinBoard MCP server at ${MCP_URL}, which uses OAuth 2.1 with a QuickBooks sign-in. See ${SITE_URL}${MCP_DOCS_PATH}.`,
         `Versioning: the version is in the path (${API_PATH}). Changes inside a version only add fields or operations. A breaking change gets a new path version, and the old one keeps answering for at least ${API.sunsetNoticeDays} days with Deprecation and Sunset response headers that give the end date.`,
+        DEPRECATION_TEXT,
         "Errors use RFC 9457 problem details with a stable `code` field.",
+        `Rate limit: ${RATE_LIMIT_TEXT}`,
       ].join("\n\n"),
       contact: { name: "FinBoard support", url: `${SITE_URL}${CONTACT_PATH}` },
       termsOfService: `${SITE_URL}/terms`,
@@ -133,6 +148,7 @@ export function openApiSpec() {
           responses: {
             "200": jsonBody("SearchResults", "Matching pages, best match first."),
             "400": problem("`q` or `limit` is missing or out of range."),
+            "429": TOO_MANY,
             "503": problem("The site content could not be read right now. Retry after the number of seconds in the Retry-After header."),
           },
         },
@@ -141,14 +157,14 @@ export function openApiSpec() {
         get: {
           operationId: "listProducts", tags: ["Site content"], summary: "List FinBoard's products",
           description: "FinBoard's products with a one-line summary and page URL each. Takes no parameters.",
-          responses: { "200": jsonBody("Products", "The product list.") },
+          responses: { "200": jsonBody("Products", "The product list."), "429": TOO_MANY },
         },
       },
       "/pricing": {
         get: {
           operationId: "getPricing", tags: ["Site content"], summary: "Get FinBoard pricing",
           description: "Current plans, prices in US dollars and free trial terms, with links to start a trial or book a demo. Takes no parameters.",
-          responses: { "200": jsonBody("Pricing", "Current plans.") },
+          responses: { "200": jsonBody("Pricing", "Current plans."), "429": TOO_MANY },
         },
       },
     },
@@ -265,6 +281,27 @@ const TOOLS = [
 ];
 
 export const docsMcpToolList = () => TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations }));
+
+/** Machine-readable description of the documentation server, served at /.well-known/mcp.json. */
+export function docsMcpManifest() {
+  return {
+    name: DOCS_MCP.name, title: DOCS_MCP.title, kind: "docs", description: DOCS_MCP.description, version: DOCS_MCP.version,
+    url: DOCS_MCP.url, transport: "streamable-http", documentation: `${SITE_URL}${DEVELOPERS_PATH}`,
+    authentication: { type: "none" }, capabilities: { tools: true },
+    tools: docsMcpToolList().map(({ name, description, inputSchema }) => ({ name, description, inputSchema })),
+  };
+}
+
+/** The documentation server's card, served at /.well-known/mcp/server-card.json. */
+export function docsMcpServerCard() {
+  return {
+    $schema: "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
+    name: "ai.finboard/site", title: DOCS_MCP.title, version: DOCS_MCP.version, description: DOCS_MCP.description,
+    websiteUrl: `${SITE_URL}${DEVELOPERS_PATH}`,
+    remotes: [{ type: "streamable-http", url: DOCS_MCP.url, supportedProtocolVersions: [...MCP_PROTOCOL_VERSIONS] }],
+    url: DOCS_MCP.url, transport: "streamable-http", kind: "docs",
+  };
+}
 
 const RPC_ERROR = { parse: -32700, invalidRequest: -32600, methodNotFound: -32601, invalidParams: -32602 };
 const reply = (id, result) => ({ jsonrpc: "2.0", id, result });
