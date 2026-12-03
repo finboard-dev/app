@@ -16,7 +16,9 @@ const SEARCH_LIMIT = 8;
 export default function WebMcpTools({ pricing, products, indexPath, startPath, demoUrl }) {
   useEffect(() => {
     // document is the current entry point; older builds expose the same API on navigator.
-    if (!document.modelContext?.registerTool && !navigator.modelContext?.registerTool) return undefined;
+    // Written without optional chaining on purpose: the build rewrites `?.` into
+    // temporary variables, and scanners then cannot see the registerTool calls.
+    if (!document.modelContext && !navigator.modelContext) return undefined;
     const controller = new AbortController();
     const options = { signal: controller.signal };
     let index;
@@ -77,12 +79,12 @@ export default function WebMcpTools({ pricing, products, indexPath, startPath, d
         },
       },
     ];
-    for (const tool of tools) {
+    tools.forEach((tool) => {
       try {
-        if (document.modelContext?.registerTool) document.modelContext.registerTool(tool, options);
-        else navigator.modelContext?.registerTool(tool, options);
+        if (document.modelContext) document.modelContext.registerTool(tool, options);
+        else navigator.modelContext.registerTool(tool, options);
       } catch { /* already registered, or the browser rejected it */ }
-    }
+    });
     return () => controller.abort();
   }, [pricing, products, indexPath, startPath, demoUrl]);
   return null;
