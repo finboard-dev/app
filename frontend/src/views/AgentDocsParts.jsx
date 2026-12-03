@@ -10,8 +10,8 @@ export const P = ({ children }) => (
   <p className="mt-4 text-[14.5px] leading-relaxed text-[#0A0A0A]/75">{children}</p>
 );
 
-export const H2 = ({ children }) => (
-  <h2 className="mt-10 font-serif-display text-xl sm:text-2xl tracking-tight text-[#0A0A0A]">{children}</h2>
+export const H2 = ({ id, children }) => (
+  <h2 id={id} className="mt-10 font-serif-display text-xl sm:text-2xl tracking-tight text-[#0A0A0A]">{children}</h2>
 );
 
 export const UL = ({ items }) => (

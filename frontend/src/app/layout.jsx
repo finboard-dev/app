@@ -4,17 +4,9 @@ import { Analytics } from "@vercel/analytics/next";
 import "@/index.css";
 import "@/App.css";
 import Providers from "./providers";
-import WebMcpTools from "@/components/seo/WebMcpTools";
-import {
-  AGENT_INDEX_PATH,
-  CONTACT_EMAIL,
-  CONTACT_PATH,
-  DEMO_URL,
-  LINKEDIN_URL,
-  SECTIONS,
-  pricingInfo,
-} from "@/lib/agentContent.mjs";
-import { SHEETS_ADDON_URL, START_PATH } from "@/data/trial";
+import { CONTACT_EMAIL, CONTACT_PATH, GITHUB_URL, LINKEDIN_URL } from "@/lib/agentContent.mjs";
+import { WEBMCP_SCRIPT_PATH } from "@/lib/agentApi.mjs";
+import { SHEETS_ADDON_URL } from "@/data/trial";
 
 const GA_MEASUREMENT_ID = "G-YDZCD9VQJS";
 
@@ -97,7 +89,7 @@ const SITE_JSON_LD = [
       availableLanguage: "English",
     },
     // Official profiles, so search and AI engines resolve one FinBoard entity.
-    sameAs: [LINKEDIN_URL, SHEETS_ADDON_URL],
+    sameAs: [LINKEDIN_URL, GITHUB_URL, SHEETS_ADDON_URL],
   },
   {
     "@context": "https://schema.org",
@@ -108,12 +100,6 @@ const SITE_JSON_LD = [
     publisher: { "@id": `${SITE_URL}/#organization` },
   },
 ];
-
-// Product list handed to the in-page agent tools (components/seo/WebMcpTools).
-const AGENT_PRODUCTS = SECTIONS.find((section) => section.heading === "Products").pages.map(
-  ({ title, path, description }) => ({ name: title, url: `${SITE_URL}${path}`, description })
-);
-const AGENT_PRICING = pricingInfo();
 
 // Suppress a benign DataCloneError from PerformanceServerTiming (ported verbatim
 // from public/index.html).
@@ -129,6 +115,8 @@ export default function RootLayout({ children }) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(SITE_JSON_LD) }}
         />
         <script dangerouslySetInnerHTML={{ __html: DATA_CLONE_SUPPRESS }} />
+        {/* In-page tools for browser agents (WebMCP). Served as written; see lib/agentApi.mjs. */}
+        <script src={WEBMCP_SCRIPT_PATH} defer />
         {/* Google tag (gtag.js) */}
         <Script
           src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
@@ -157,13 +145,6 @@ gtag('config', '${GA_MEASUREMENT_ID}');`}
         <Providers>
           <div className="App">{children}</div>
         </Providers>
-        <WebMcpTools
-          pricing={AGENT_PRICING}
-          products={AGENT_PRODUCTS}
-          indexPath={AGENT_INDEX_PATH}
-          startPath={START_PATH}
-          demoUrl={DEMO_URL}
-        />
         <Analytics />
       </body>
     </html>
